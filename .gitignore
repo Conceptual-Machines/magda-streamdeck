@@ -1,0 +1,13 @@
+# Node.js
+node_modules/
+
+# Stream Deck build output
+com.magda.streamdeck.sdPlugin/bin/
+com.magda.streamdeck.sdPlugin/logs/
+*.streamDeckPlugin
+
+# Test and coverage
+coverage/
+
+# Editor and OS
+.DS_Store

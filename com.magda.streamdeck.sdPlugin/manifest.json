@@ -1,0 +1,204 @@
+{
+	"Name": "MAGDA",
+	"Version": "0.1.0.0",
+	"Author": "Conceptual Machines",
+	"Actions": [
+		{
+			"Name": "Play / Stop",
+			"UUID": "com.magda.streamdeck.transport-play",
+			"Icon": "imgs/actions/transport-play/icon",
+			"Tooltip": "Toggles playback. Long-press returns to the start.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/transport-play/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Record",
+			"UUID": "com.magda.streamdeck.transport-record",
+			"Icon": "imgs/actions/transport-record/icon",
+			"Tooltip": "Toggles recording.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/transport-record/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Loop",
+			"UUID": "com.magda.streamdeck.transport-loop",
+			"Icon": "imgs/actions/transport-loop/icon",
+			"Tooltip": "Toggles loop.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/transport-loop/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Undo",
+			"UUID": "com.magda.streamdeck.undo",
+			"Icon": "imgs/actions/undo/icon",
+			"Tooltip": "Undo. Long-press redoes instead.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/undo/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Track Step",
+			"UUID": "com.magda.streamdeck.track-step",
+			"Icon": "imgs/actions/track-step/icon",
+			"Tooltip": "Moves the selected track, and paints the track it will land on.",
+			"PropertyInspectorPath": "ui/direction.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/track-step/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Device Step",
+			"UUID": "com.magda.streamdeck.device-step",
+			"Icon": "imgs/actions/device-step/icon",
+			"Tooltip": "Moves the focused device among the selected track's top-level devices and racks.",
+			"PropertyInspectorPath": "ui/direction.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/device-step/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Macro",
+			"UUID": "com.magda.streamdeck.macro-dial",
+			"Icon": "imgs/actions/macro-dial/icon",
+			"Tooltip": "One of the focused device's macros.",
+			"PropertyInspectorPath": "ui/dial-slot.html",
+			"Controllers": [
+				"Encoder"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"Encoder": {
+				"layout": "$B1",
+				"Icon": "imgs/actions/macro-dial/dial",
+				"TriggerDescription": {
+					"Rotate": "Adjust macro value",
+					"Push": "Reset macro to default",
+					"Touch": "Step macro page"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/actions/macro-dial/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "View",
+			"UUID": "com.magda.streamdeck.view-select",
+			"Icon": "imgs/actions/view-select/icon",
+			"Tooltip": "Switches MAGDA's view.",
+			"PropertyInspectorPath": "ui/view.html",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/view-select/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		},
+		{
+			"Name": "Click",
+			"UUID": "com.magda.streamdeck.click",
+			"Icon": "imgs/actions/click/icon",
+			"Tooltip": "Toggles the metronome.",
+			"Controllers": [
+				"Keypad"
+			],
+			"DisableAutomaticStates": true,
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/actions/click/key",
+					"TitleAlignment": "middle"
+				}
+			]
+		}
+	],
+	"Category": "MAGDA",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"CodePath": "bin/plugin.js",
+	"Description": "Drives MAGDA's transport, track and device focus, macros, and view from a Stream Deck +.",
+	"Icon": "imgs/plugin/marketplace",
+	"SDKVersion": 2,
+	"Software": {
+		"MinimumVersion": "6.5"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "12"
+		},
+		{
+			"Platform": "windows",
+			"MinimumVersion": "10"
+		}
+	],
+	"Nodejs": {
+		"Version": "20"
+	},
+	"ApplicationsToMonitor": {
+		"mac": [
+			"com.MAGDA.MAGDA"
+		],
+		"windows": [
+			"MAGDA.exe"
+		]
+	},
+	"UUID": "com.magda.streamdeck"
+}
