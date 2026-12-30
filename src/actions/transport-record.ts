@@ -8,6 +8,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS, type TransportState } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 @action({ UUID: "com.magda.streamdeck.transport-record" })
 export class TransportRecordAction extends SingletonAction {
@@ -33,8 +34,8 @@ export class TransportRecordAction extends SingletonAction {
 					recording: !(transport?.recording ?? false)
 				})
 			);
-		} catch {
-			await this.showAlertOnAll();
+		} catch (error) {
+			await this.showRefusalOnAll(error);
 		}
 	}
 
@@ -55,10 +56,10 @@ export class TransportRecordAction extends SingletonAction {
 		await instance.setImage(svgToDataUri(svg));
 	}
 
-	private async showAlertOnAll(): Promise<void> {
+	private async showRefusalOnAll(error: unknown): Promise<void> {
 		for (const instance of this.actions) {
 			if (instance.isKey()) {
-				await instance.showAlert();
+				await showRefusal(this.state, instance, error);
 			}
 		}
 	}

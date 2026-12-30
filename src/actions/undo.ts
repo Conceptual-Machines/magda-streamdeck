@@ -9,6 +9,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { type KeyFace, showRefusal } from "./refusal.js";
 
 const LONG_PRESS_MS = 400;
 
@@ -54,13 +55,13 @@ export class UndoAction extends SingletonAction {
 		await this.run(MAGDA_OPS.historyUndo, ev.action);
 	}
 
-	private async run(op: string, instance: { showAlert(): Promise<void>; showOk?(): Promise<void> }): Promise<void> {
+	private async run(op: string, instance: KeyFace & { showOk?(): Promise<void> }): Promise<void> {
 		try {
 			// Without anyAuthor MAGDA only undoes this client's own steps, not the user's.
 			await this.client.request(op, { anyAuthor: true });
 			await instance.showOk?.();
-		} catch {
-			await instance.showAlert();
+		} catch (error) {
+			await showRefusal(this.state, instance, error);
 		}
 	}
 

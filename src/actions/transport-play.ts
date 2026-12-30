@@ -8,6 +8,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS, type TransportState } from "../magda/types.js";
 import { renderKeySvg, renderStatusKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 const LONG_PRESS_MS = 400;
 
@@ -61,16 +62,16 @@ export class TransportPlayAction extends SingletonAction {
 					transport?.playing ? MAGDA_OPS.transportStop : MAGDA_OPS.transportPlay
 				)
 			);
-		} catch {
-			await this.showAlertOnAll();
+		} catch (error) {
+			await this.showRefusalOnAll(error);
 		}
 	}
 
 	private async returnToStart(): Promise<void> {
 		try {
 			await this.client.request(MAGDA_OPS.transportSeek, { positionBeats: 0 });
-		} catch {
-			await this.showAlertOnAll();
+		} catch (error) {
+			await this.showRefusalOnAll(error);
 		}
 	}
 
@@ -91,10 +92,10 @@ export class TransportPlayAction extends SingletonAction {
 		await instance.setImage(svgToDataUri(svg));
 	}
 
-	private async showAlertOnAll(): Promise<void> {
+	private async showRefusalOnAll(error: unknown): Promise<void> {
 		for (const instance of this.actions) {
 			if (instance.isKey()) {
-				await instance.showAlert();
+				await showRefusal(this.state, instance, error);
 			}
 		}
 	}

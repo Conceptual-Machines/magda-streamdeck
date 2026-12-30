@@ -16,6 +16,7 @@ import {
 	trackSelection
 } from "../magda/types.js";
 import { argbToCss, renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 export type TrackStepSettings = {
 	direction?: StepDirection;
@@ -51,8 +52,8 @@ export class TrackStepAction extends SingletonAction<TrackStepSettings> {
 			this.state.setSelection(
 				await this.client.request<SelectionState>(MAGDA_OPS.selectionSet, trackSelection(target.id))
 			);
-		} catch {
-			await ev.action.showAlert();
+		} catch (error) {
+			await showRefusal(this.state, ev.action, error);
 		}
 	}
 

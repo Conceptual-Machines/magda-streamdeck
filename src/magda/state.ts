@@ -102,6 +102,11 @@ export class MagdaState extends EventEmitter {
 		this.update({ view });
 	}
 
+	/** Makes every key draw itself again, to clear a notice drawn over it. */
+	repaint(): void {
+		this.emit("change", this.snapshot);
+	}
+
 	/** Emits only on a real difference: every change repaints every key. */
 	private update(partial: Partial<MagdaStateSnapshot>): void {
 		const changed = (Object.keys(partial) as (keyof MagdaStateSnapshot)[]).some(

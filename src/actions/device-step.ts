@@ -11,6 +11,7 @@ import type { MagdaState } from "../magda/state.js";
 import type { MagdaSync } from "../magda/sync.js";
 import { MAGDA_OPS, type FocusedState, type StepDirection } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 export type DeviceStepSettings = {
 	direction?: StepDirection;
@@ -45,8 +46,8 @@ export class DeviceStepAction extends SingletonAction<DeviceStepSettings> {
 				direction: direction === "next" ? 1 : -1
 			});
 			this.state.setFocused(focused);
-		} catch {
-			await ev.action.showAlert();
+		} catch (error) {
+			await showRefusal(this.state, ev.action, error);
 		}
 	}
 
