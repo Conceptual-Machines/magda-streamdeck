@@ -141,21 +141,23 @@ Wire. JSON-RPC 2.0, every request has an id, `meta` beside `params` for
 `meta.apiVersion`. Pushed events arrive as `subscriptions.event` notifications
 with `topic`, `type`, `revision`, `payload`.
 
-Subscriptions on connect: `transport`, `selection`, `tracks`, `devices`,
-`session`. Resync via `subscriptions.resync` after any gap.
+Subscriptions on connect: `transport`, `selection`, `tracks`. The focused device
+is polled (docs/protocol.md). Resync via `subscriptions.resync` after any gap.
 
 Operations used:
 
 | Purpose | Operation | Scope |
 |---|---|---|
-| Transport state and toggles | `transport.get`, `transport.play`, `transport.stop`, `transport.setRecording`, `transport.setLoopEnabled`, `transport.seek` | Transport |
-| Track stepping | `tracks.list`, `selection.get`, `selection.set` | Edit |
+| Transport toggles | `transport.play`, `transport.stop`, `transport.setRecording`, `transport.setLoopEnabled`, `transport.seek` | Transport |
+| Track stepping | `tracks.list`, `selection.set` | Edit |
+| Undo and redo | `history.undo`, `history.redo` | Edit |
 | Device stepping and macros | `focused.get`, `focused.cycleDevice`, `focused.setMacro` | Edit |
 | Page 2 session keys, later | `session.launchScene`, `session.stopAll` | Session |
 
 Grants. First connect lands as read-only. The plugin paints normally but a
-press on an ungranted action shows the deck's alert and the strip says
-"Grant streamdeck in MAGDA Connections". Once granted, nothing to redo.
+press on an ungranted action shows the deck's alert, a dial's strip says
+"Allow in MAGDA", and MAGDA opens its own permission sheet. Once granted,
+nothing to redo.
 
 Version handshake. The plugin pins a minimum `apiVersion`. On the first reply
 it compares; below the minimum every key paints "Update MAGDA" and ops are
@@ -164,24 +166,7 @@ against an older build.
 
 ## 7. Gaps to close in magda-core before plugin v1
 
-These are not remote operations today. Each is small, and the internal API
-already exists for all of them.
-
-- `undo.undo`, `undo.redo`. `UndoApi` is internal only.
-- `view.get`, `view.set` for Session, Arrangement, Mix, plus a pushed event.
-  `ViewModeController` has it; the registry does not.
-- Metronome in `transport.get` and a `transport.setClickEnabled`. The transport
-  panel has the button; the API does not.
-- Focused-device changes as a pushed event. There is no `focused` topic; until
-  one exists the plugin re-reads `focused.get` after every `selection` and
-  `devices` delta.
-- Track colour in `tracks.list`, if it is not already projected. Needed to
-  paint the step keys.
-- A `streamdeck` client entry granted Transport, Edit and Session in one click
-  from the Connections dialog, so first run is one confirmation rather than
-  three toggles.
-
-`docs/protocol.md` tracks this list and is the only place the plugin's API
+`docs/protocol.md` holds this list and is the only place the plugin's API
 demands are written down.
 
 ## 8. Rendering

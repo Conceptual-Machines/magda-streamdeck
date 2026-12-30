@@ -38,8 +38,8 @@ not appear.
 - [ ] Undo: press undoes; long-press redoes instead.
 - [ ] Track step (both keys): paints the track it will land on, in that
       track's colour; press moves the selection there.
-- [ ] Device step (both keys): paints the device it will land on; press moves
-      focus there; never descends into a rack chain.
+- [ ] Device step (both keys): paints the focused device; press moves focus to
+      the one before or after it; never descends into a rack chain.
 - [ ] Macro dials (all 4): rotate adjusts the macro; press resets it to
       default; touch steps the macro page; strip shows name and value.
 - [ ] View keys (page 2): press switches MAGDA's view; the active one is lit
@@ -48,8 +48,8 @@ not appear.
 - [ ] Disconnect MAGDA: every key dims, slot 1 shows "MAGDA offline".
 - [ ] Reconnect MAGDA: keys repaint within one discovery cycle, no restart
       needed.
-- [ ] Ungranted client: a press shows the deck's alert and the strip says
-      "Grant streamdeck in MAGDA Connections"; granting fixes it without a
+- [ ] Ungranted client: a press shows the deck's alert, a turned dial's
+      strip says "Allow in MAGDA", and MAGDA asks; granting fixes it without a
       plugin restart.
 - [ ] Key-only deck (Mini/XL/etc.): page 1 and 2 keys appear; dial actions are
       simply absent, nothing crashes.

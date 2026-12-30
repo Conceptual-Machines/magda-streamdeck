@@ -1,9 +1,6 @@
 /**
- * Key: undo. Long-press redoes instead.
- *
- * undo.undo and undo.redo are not registered on the remote API yet - see
- * docs/protocol.md. Presses will show the deck's alert until magda-core
- * exposes them.
+ * Key: undo. Long-press redoes instead. Shows the deck's alert when there is
+ * nothing to undo or redo.
  */
 
 import { action, type KeyDownEvent, type KeyUpEvent, SingletonAction, type WillAppearEvent } from "@elgato/streamdeck";
@@ -39,7 +36,7 @@ export class UndoAction extends SingletonAction {
 		this.longPressed.delete(id);
 		const timer = setTimeout(() => {
 			this.longPressed.add(id);
-			void this.run(MAGDA_OPS.undoRedo, ev.action);
+			void this.run(MAGDA_OPS.historyRedo, ev.action);
 		}, LONG_PRESS_MS);
 		this.pressTimers.set(id, timer);
 	}
@@ -54,12 +51,13 @@ export class UndoAction extends SingletonAction {
 		if (this.longPressed.delete(id)) {
 			return;
 		}
-		await this.run(MAGDA_OPS.undoUndo, ev.action);
+		await this.run(MAGDA_OPS.historyUndo, ev.action);
 	}
 
 	private async run(op: string, instance: { showAlert(): Promise<void>; showOk?(): Promise<void> }): Promise<void> {
 		try {
-			await this.client.request(op);
+			// Without anyAuthor MAGDA only undoes this client's own steps, not the user's.
+			await this.client.request(op, { anyAuthor: true });
 			await instance.showOk?.();
 		} catch {
 			await instance.showAlert();

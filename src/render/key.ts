@@ -27,9 +27,18 @@ export function renderKeySvg(options: KeyRenderOptions): string {
 	].join("");
 }
 
-/** A single dimmed key, shown in slot 1 when MAGDA is offline. */
-export function renderOfflineKeySvg(): string {
-	return renderKeySvg({ title: "MAGDA offline", accentColour: OFFLINE_COLOUR, dimmed: true });
+/** What the Play key shows instead of itself when MAGDA cannot be driven; undefined when it can. */
+export function renderStatusKeySvg(connected: boolean, apiVersionSupported: boolean): string | undefined {
+	if (connected && apiVersionSupported) {
+		return undefined;
+	}
+	const title = connected ? "Update MAGDA" : "MAGDA offline";
+	return renderKeySvg({ title, accentColour: OFFLINE_COLOUR, dimmed: true });
+}
+
+/** MAGDA's 0xAARRGGBB as a CSS colour; the alpha is dropped, since keys are opaque. */
+export function argbToCss(argb: number): string {
+	return `#${(argb & 0xffffff).toString(16).padStart(6, "0")}`;
 }
 
 /** Encodes an SVG string as a data URI accepted by Action.setImage. */

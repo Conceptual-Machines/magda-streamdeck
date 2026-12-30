@@ -20,8 +20,9 @@ The plugin talks to MAGDA over a WebSocket listener that is off by default.
 1. Open MAGDA.
 2. Go to **Settings > Connections**.
 3. Switch the WebSocket listener on.
-4. The first time the plugin connects it lands read-only; grant it Transport,
-   Edit and Session access from the same screen.
+4. The plugin starts read-only. MAGDA asks the first time you press a key that
+   needs more; you can also grant Transport and Edit access from the same
+   screen.
 
 MAGDA and the plugin must be on the same machine; the plugin only ever
 connects to `127.0.0.1`.

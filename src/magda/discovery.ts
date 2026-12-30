@@ -60,6 +60,10 @@ export async function findRemoteApiRecords(dataDir: string): Promise<DiscoveredR
 			if (typeof record.pid !== "number" || !isProcessAlive(record.pid)) {
 				continue;
 			}
+			// Only MAGDA's MCP endpoint is on: there is no WebSocket to connect to.
+			if (typeof record.port !== "number" || typeof record.token !== "string") {
+				continue;
+			}
 			found.push({ record, mtimeMs: stats.mtimeMs });
 		} catch {
 			continue;

@@ -56,6 +56,12 @@ describe("discovery", () => {
 		expect(await discoverMagda(dir)).toBeUndefined();
 	});
 
+	it("drops a live record without a WebSocket, which MAGDA writes when only MCP is on", async () => {
+		const record = { pid: process.pid, mcpPort: 2, mcpToken: "t", mcpUrl: "http://127.0.0.1:2/mcp" };
+		await writeFile(path.join(dir, `remote-api-${process.pid}.json`), JSON.stringify(record));
+		expect(await discoverMagda(dir)).toBeUndefined();
+	});
+
 	it("keeps records whose pid is alive", async () => {
 		const record: RemoteApiRecord = {
 			pid: process.pid,

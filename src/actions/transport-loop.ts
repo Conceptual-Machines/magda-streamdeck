@@ -23,26 +23,19 @@ export class TransportLoopAction extends SingletonAction {
 
 	override async onWillAppear(ev: WillAppearEvent): Promise<void> {
 		await this.paint(ev.action);
-		if (this.client.connected) {
-			await this.refresh();
-		}
 	}
 
 	override async onKeyDown(): Promise<void> {
 		const { transport } = this.state.get();
 		try {
-			await this.client.request(MAGDA_OPS.transportSetLoopEnabled, {
-				loopEnabled: !(transport?.loopEnabled ?? false)
-			});
-			await this.refresh();
+			this.state.setTransport(
+				await this.client.request<TransportState>(MAGDA_OPS.transportSetLoopEnabled, {
+					enabled: !(transport?.loopEnabled ?? false)
+				})
+			);
 		} catch {
 			await this.showAlertOnAll();
 		}
-	}
-
-	private async refresh(): Promise<void> {
-		const result = await this.client.request<TransportState>(MAGDA_OPS.transportGet);
-		this.state.setTransport(result);
 	}
 
 	private async paintAll(): Promise<void> {

@@ -16,10 +16,12 @@ import { UndoAction } from "./actions/undo.js";
 import { ViewSelectAction } from "./actions/view-select.js";
 import { MagdaClient } from "./magda/client.js";
 import { discoverMagda } from "./magda/discovery.js";
+import { MacroWriter } from "./magda/macro-writer.js";
 import { MagdaState } from "./magda/state.js";
+import { MagdaSync } from "./magda/sync.js";
 
-/** The minimum MAGDA remote apiVersion this plugin requires. Below it, every key paints "Update MAGDA". */
-const MIN_API_VERSION = "1.0.0";
+/** The minimum MAGDA remote apiVersion this plugin requires. Below it, requests are refused and the Play key says "Update MAGDA". */
+const MIN_API_VERSION = "1.0";
 
 streamDeck.logger.setLevel("info");
 
@@ -32,30 +34,24 @@ const client = new MagdaClient({
 	logger: streamDeck.logger
 });
 
-client.on("open", () => state.setConnected(true));
-client.on("close", () => state.setConnected(false));
+const sync = new MagdaSync(client, state, streamDeck.logger);
+const macroWriter = new MacroWriter(client, state);
+
 client.on("versionRejected", (apiVersion) => {
 	streamDeck.logger.warn(`MAGDA's apiVersion (${apiVersion}) is below the minimum this plugin supports (${MIN_API_VERSION})`);
-	state.setApiVersionSupported(false);
-});
-client.on("event", (event) => {
-	// TODO(docs/protocol.md): route by event.topic once every op used here has
-	// a corresponding pushed event. Until then, actions re-read after writes.
-	streamDeck.logger.debug(`MAGDA event: ${event.topic}.${event.type}`);
 });
 
 // Re-scan for MAGDA the moment it is up; connection loss already retries on
 // its own timer inside MagdaClient.
 streamDeck.system.onApplicationDidLaunch(() => client.connect());
-streamDeck.system.onApplicationDidTerminate(() => state.setConnected(false));
 
 streamDeck.actions.registerAction(new TransportPlayAction(client, state));
 streamDeck.actions.registerAction(new TransportRecordAction(client, state));
 streamDeck.actions.registerAction(new TransportLoopAction(client, state));
 streamDeck.actions.registerAction(new UndoAction(client, state));
 streamDeck.actions.registerAction(new TrackStepAction(client, state));
-streamDeck.actions.registerAction(new DeviceStepAction(client, state));
-streamDeck.actions.registerAction(new MacroDialAction(client, state));
+streamDeck.actions.registerAction(new DeviceStepAction(client, state, sync));
+streamDeck.actions.registerAction(new MacroDialAction(state, sync, macroWriter));
 streamDeck.actions.registerAction(new ViewSelectAction(client, state));
 streamDeck.actions.registerAction(new ClickAction(client, state));
 
