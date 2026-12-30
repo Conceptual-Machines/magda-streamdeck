@@ -12,9 +12,10 @@ import type {
 	JsonRpcInboundMessage,
 	JsonRpcRequestMeta,
 	RemoteApiRecord,
-	SubscriptionEventParams
+	SubscriptionEventParams,
+	SubscriptionResult
 } from "./types.js";
-import { isJsonRpcResponse, isJsonRpcSuccess, SUBSCRIPTION_TOPICS } from "./types.js";
+import { isJsonRpcResponse, isJsonRpcSuccess, MAGDA_OPS, PERMISSION_DENIED, SUBSCRIPTION_TOPICS } from "./types.js";
 
 export interface Logger {
 	debug(message: string): void;
@@ -37,6 +38,11 @@ export class MagdaRequestError extends Error {
 	) {
 		super(`${method}: ${rpcError.message} (${rpcError.code})`);
 		this.name = "MagdaRequestError";
+	}
+
+	/** The user has not granted this client the scope the operation needs. */
+	get permissionDenied(): boolean {
+		return this.rpcError.code === PERMISSION_DENIED;
 	}
 }
 
@@ -81,7 +87,6 @@ export function compareVersions(a: string, b: string): number {
 export declare interface MagdaClient {
 	on(event: "open", listener: () => void): this;
 	on(event: "close", listener: () => void): this;
-	on(event: "error", listener: (error: Error) => void): this;
 	on(event: "event", listener: (params: SubscriptionEventParams) => void): this;
 	on(event: "versionRejected", listener: (apiVersion: string) => void): this;
 }
@@ -99,6 +104,7 @@ export class MagdaClient extends EventEmitter {
 	private nextId = 1;
 	private readonly pending = new Map<number, PendingRequest>();
 	private closing = false;
+	private connecting = false;
 	private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 	private apiVersion: string | undefined;
 	private versionSupported = true;
@@ -124,7 +130,7 @@ export class MagdaClient extends EventEmitter {
 		return this.versionSupported;
 	}
 
-	/** Starts (or restarts) the connect loop. Safe to call repeatedly. */
+	/** Starts the connect loop, or retries now if it is waiting. Does nothing while connected. */
 	connect(): void {
 		this.closing = false;
 		this.clearReconnectTimer();
@@ -170,21 +176,40 @@ export class MagdaClient extends EventEmitter {
 		});
 	}
 
-	/** Resyncs subscriptions after a gap in the event stream. */
-	resync(): Promise<void> {
-		return this.request<void>("subscriptions.resync");
+	/** Asks for a complete snapshot of every subscribed topic, emitted as events. */
+	async resync(): Promise<void> {
+		this.emitSnapshots(await this.request<SubscriptionResult>(MAGDA_OPS.subscriptionsResync));
+	}
+
+	private async subscribe(): Promise<void> {
+		this.emitSnapshots(
+			await this.request<SubscriptionResult>(MAGDA_OPS.subscriptionsSubscribe, { topics: SUBSCRIPTION_TOPICS })
+		);
+	}
+
+	/** Snapshots come back in the reply, not as notifications; listeners see one stream. */
+	private emitSnapshots(result: SubscriptionResult | null): void {
+		for (const snapshot of result?.snapshots ?? []) {
+			this.emit("event", snapshot);
+		}
 	}
 
 	private async attemptConnect(): Promise<void> {
-		if (this.closing) {
+		if (this.closing || this.connecting || this.socket) {
 			return;
 		}
 
 		let record: RemoteApiRecord | undefined;
+		this.connecting = true;
 		try {
 			record = await this.discover();
 		} catch (error) {
 			this.logger.warn(`MAGDA discovery failed: ${(error as Error).message}`);
+		} finally {
+			this.connecting = false;
+		}
+		if (this.closing) {
+			return;
 		}
 
 		if (!record) {
@@ -200,10 +225,10 @@ export class MagdaClient extends EventEmitter {
 
 		socket.on("open", () => {
 			this.logger.info("Connected to MAGDA");
+			// The MAGDA that answers now may be newer than the one refused before.
+			this.versionSupported = true;
 			this.emit("open");
-			// TODO(docs/protocol.md): confirm the subscribe op name against the
-			// registry; this is the natural counterpart to subscriptions.resync.
-			void this.request("subscriptions.subscribe", { topics: SUBSCRIPTION_TOPICS }).catch((error) => {
+			void this.subscribe().catch((error) => {
 				this.logger.warn(`Failed to subscribe: ${(error as Error).message}`);
 			});
 		});
@@ -212,9 +237,9 @@ export class MagdaClient extends EventEmitter {
 			this.handleMessage(data.toString());
 		});
 
+		// ws always follows an error with "close", which reconnects.
 		socket.on("error", (error) => {
 			this.logger.error(`MAGDA connection error: ${error.message}`);
-			this.emit("error", error);
 		});
 
 		socket.on("close", () => {

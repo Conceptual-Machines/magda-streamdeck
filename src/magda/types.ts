@@ -71,7 +71,14 @@ export function isJsonRpcSuccess(message: JsonRpcResponseMessage): message is Js
 	return "result" in message;
 }
 
-/** The record MAGDA writes to remote-api-<pid>.json in its data directory. */
+/** MAGDA's JSON-RPC code for a client whose grant lacks the operation's scope. */
+export const PERMISSION_DENIED = -32006;
+
+/**
+ * The record MAGDA writes to remote-api-<pid>.json in its data directory.
+ * `port`, `token` and `url` are the WebSocket's; discovery drops records without
+ * them, which MAGDA writes when only its MCP endpoint is on.
+ */
 export interface RemoteApiRecord {
 	pid: number;
 	port: number;
@@ -81,7 +88,7 @@ export interface RemoteApiRecord {
 	mcpUrl?: string;
 }
 
-export const SUBSCRIPTION_TOPICS = ["transport", "selection", "tracks", "devices", "session"] as const;
+export const SUBSCRIPTION_TOPICS = ["transport", "selection", "tracks"] as const;
 export type SubscriptionTopic = (typeof SUBSCRIPTION_TOPICS)[number];
 
 /** Operation names this plugin calls. Names match section 6 of docs/SPEC.md exactly. */
@@ -101,9 +108,10 @@ export const MAGDA_OPS = {
 	sessionLaunchScene: "session.launchScene",
 	sessionStopAll: "session.stopAll",
 	subscriptionsResync: "subscriptions.resync",
+	subscriptionsSubscribe: "subscriptions.subscribe",
+	historyUndo: "history.undo",
+	historyRedo: "history.redo",
 	// Not yet registered server-side; see docs/protocol.md.
-	undoUndo: "undo.undo",
-	undoRedo: "undo.redo",
 	viewGet: "view.get",
 	viewSet: "view.set",
 	transportSetClickEnabled: "transport.setClickEnabled"
@@ -113,33 +121,59 @@ export interface TransportState {
 	playing: boolean;
 	recording: boolean;
 	loopEnabled: boolean;
-	positionSeconds: number;
+	positionBeats: number;
 	/** Not in transport.get yet; see docs/protocol.md. */
 	clickEnabled?: boolean;
 }
 
 export interface TrackSummary {
-	id: string;
+	id: number;
 	name: string;
-	/** Assumed already projected by tracks.list; confirm in docs/protocol.md. */
-	colour?: string;
+	colourArgb: number;
 }
 
+/** What `selection.get` returns, and what `selection.set` requires in full. */
 export interface SelectionState {
-	trackId: string | null;
+	trackId: number | null;
+	clipId: number | null;
+	clipIds: number[];
+	automationLaneId: number | null;
+	automationClipId: number | null;
+	noteClipId: number | null;
+	noteIndices: number[];
+}
+
+/** A selection of one track and nothing else. */
+export function trackSelection(trackId: number): SelectionState {
+	return {
+		trackId,
+		clipId: null,
+		clipIds: [],
+		automationLaneId: null,
+		automationClipId: null,
+		noteClipId: null,
+		noteIndices: []
+	};
+}
+
+/** The reply to `subscriptions.subscribe` and `subscriptions.resync`. */
+export interface SubscriptionResult {
+	topics: string[];
+	revision: number;
+	snapshots: SubscriptionEventParams[];
 }
 
 export interface MacroSummary {
 	index: number;
 	name: string;
+	/** Normalized, 0 to 1. */
 	value: number;
-	defaultValue: number;
 }
 
 export interface FocusedState {
-	trackId: string | null;
-	deviceId: string | null;
-	deviceName?: string;
+	hasFocus: boolean;
+	/** The focused device or rack; empty when nothing is focused. */
+	name: string;
 	macros: MacroSummary[];
 }
 

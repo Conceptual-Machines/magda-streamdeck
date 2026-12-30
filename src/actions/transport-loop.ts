@@ -8,6 +8,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS, type TransportState } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 @action({ UUID: "com.magda.streamdeck.transport-loop" })
 export class TransportLoopAction extends SingletonAction {
@@ -23,26 +24,19 @@ export class TransportLoopAction extends SingletonAction {
 
 	override async onWillAppear(ev: WillAppearEvent): Promise<void> {
 		await this.paint(ev.action);
-		if (this.client.connected) {
-			await this.refresh();
-		}
 	}
 
 	override async onKeyDown(): Promise<void> {
 		const { transport } = this.state.get();
 		try {
-			await this.client.request(MAGDA_OPS.transportSetLoopEnabled, {
-				loopEnabled: !(transport?.loopEnabled ?? false)
-			});
-			await this.refresh();
-		} catch {
-			await this.showAlertOnAll();
+			this.state.setTransport(
+				await this.client.request<TransportState>(MAGDA_OPS.transportSetLoopEnabled, {
+					enabled: !(transport?.loopEnabled ?? false)
+				})
+			);
+		} catch (error) {
+			await this.showRefusalOnAll(error);
 		}
-	}
-
-	private async refresh(): Promise<void> {
-		const result = await this.client.request<TransportState>(MAGDA_OPS.transportGet);
-		this.state.setTransport(result);
 	}
 
 	private async paintAll(): Promise<void> {
@@ -56,16 +50,17 @@ export class TransportLoopAction extends SingletonAction {
 		const loopEnabled = transport?.loopEnabled ?? false;
 		const svg = renderKeySvg({
 			title: "Loop",
+			icon: "loop",
 			accentColour: loopEnabled ? "#1c7ed6" : undefined,
 			dimmed: !connected
 		});
 		await instance.setImage(svgToDataUri(svg));
 	}
 
-	private async showAlertOnAll(): Promise<void> {
+	private async showRefusalOnAll(error: unknown): Promise<void> {
 		for (const instance of this.actions) {
 			if (instance.isKey()) {
-				await instance.showAlert();
+				await showRefusal(this.state, instance, error);
 			}
 		}
 	}

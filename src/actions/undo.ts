@@ -1,9 +1,6 @@
 /**
- * Key: undo. Long-press redoes instead.
- *
- * undo.undo and undo.redo are not registered on the remote API yet - see
- * docs/protocol.md. Presses will show the deck's alert until magda-core
- * exposes them.
+ * Key: undo. Long-press redoes instead. Shows the deck's alert when there is
+ * nothing to undo or redo.
  */
 
 import { action, type KeyDownEvent, type KeyUpEvent, SingletonAction, type WillAppearEvent } from "@elgato/streamdeck";
@@ -12,6 +9,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { type KeyFace, showRefusal } from "./refusal.js";
 
 const LONG_PRESS_MS = 400;
 
@@ -39,7 +37,7 @@ export class UndoAction extends SingletonAction {
 		this.longPressed.delete(id);
 		const timer = setTimeout(() => {
 			this.longPressed.add(id);
-			void this.run(MAGDA_OPS.undoRedo, ev.action);
+			void this.run(MAGDA_OPS.historyRedo, ev.action);
 		}, LONG_PRESS_MS);
 		this.pressTimers.set(id, timer);
 	}
@@ -54,15 +52,16 @@ export class UndoAction extends SingletonAction {
 		if (this.longPressed.delete(id)) {
 			return;
 		}
-		await this.run(MAGDA_OPS.undoUndo, ev.action);
+		await this.run(MAGDA_OPS.historyUndo, ev.action);
 	}
 
-	private async run(op: string, instance: { showAlert(): Promise<void>; showOk?(): Promise<void> }): Promise<void> {
+	private async run(op: string, instance: KeyFace & { showOk?(): Promise<void> }): Promise<void> {
 		try {
-			await this.client.request(op);
+			// Without anyAuthor MAGDA only undoes this client's own steps, not the user's.
+			await this.client.request(op, { anyAuthor: true });
 			await instance.showOk?.();
-		} catch {
-			await instance.showAlert();
+		} catch (error) {
+			await showRefusal(this.state, instance, error);
 		}
 	}
 
@@ -73,7 +72,7 @@ export class UndoAction extends SingletonAction {
 	}
 
 	private async paint(instance: { setImage(image?: string): Promise<void> }): Promise<void> {
-		const svg = renderKeySvg({ title: "Undo", dimmed: !this.state.get().connected });
+		const svg = renderKeySvg({ title: "Undo", icon: "undo", dimmed: !this.state.get().connected });
 		await instance.setImage(svgToDataUri(svg));
 	}
 }

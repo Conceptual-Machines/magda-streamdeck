@@ -20,8 +20,9 @@ The plugin talks to MAGDA over a WebSocket listener that is off by default.
 1. Open MAGDA.
 2. Go to **Settings > Connections**.
 3. Switch the WebSocket listener on.
-4. The first time the plugin connects it lands read-only; grant it Transport,
-   Edit and Session access from the same screen.
+4. The plugin starts read-only, and a key MAGDA refuses reads "Allow in MAGDA".
+   On the **Clients** tab of the same screen, tick **Transport** (play, record,
+   loop) and **Edit** (undo, tracks, devices, macros) in the `streamdeck` row.
 
 MAGDA and the plugin must be on the same machine; the plugin only ever
 connects to `127.0.0.1`.

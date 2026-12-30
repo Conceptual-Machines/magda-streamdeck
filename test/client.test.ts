@@ -137,7 +137,7 @@ describe("MagdaClient", () => {
 		await vi.waitFor(() => expect(received).toEqual(["first", "second", "third"]));
 	});
 
-	it("resync sends subscriptions.resync and resolves on the server's reply", async () => {
+	it("resync emits the snapshots in the server's reply as events", async () => {
 		const c = makeClient();
 		const connectionPromise = nextConnection(wss);
 		c.connect();
@@ -146,12 +146,43 @@ describe("MagdaClient", () => {
 		socket.on("message", (data) => {
 			const message = JSON.parse(data.toString());
 			if (message.method === "subscriptions.resync") {
-				socket.send(JSON.stringify({ jsonrpc: "2.0", id: message.id, result: null }));
+				const snapshot = { topic: "transport", type: "snapshot", revision: 4, payload: { playing: true } };
+				const result = { topics: ["transport"], revision: 4, snapshots: [snapshot] };
+				socket.send(JSON.stringify({ jsonrpc: "2.0", id: message.id, result }));
 			}
 		});
 
 		await waitForEvent(c, "open");
-		await expect(c.resync()).resolves.toBeNull();
+		const event = waitForEvent<{ payload: unknown }>(c, "event");
+		await c.resync();
+		expect((await event).payload).toEqual({ playing: true });
+	});
+
+	it("survives MAGDA refusing the connection, and keeps retrying", async () => {
+		const { wss: gone, port: deadPort } = await startServer();
+		await new Promise<void>((resolve) => gone.close(() => resolve()));
+		const discover = vi.fn(async () => ({ pid: process.pid, port: deadPort, token: "t", url: "" }));
+		client = new MagdaClient({ discover, minApiVersion: "1.0", reconnectDelayMs: 10 });
+		client.connect();
+		await vi.waitFor(() => expect(discover.mock.calls.length).toBeGreaterThanOrEqual(3));
+	});
+
+	it("opens one socket however often connect is called", async () => {
+		const c = makeClient();
+		let connections = 0;
+		wss.on("connection", () => (connections += 1));
+		c.connect();
+		c.connect();
+		await waitForEvent(c, "open");
+		c.connect();
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(connections).toBe(1);
+	});
+
+	it("tells a missing grant apart from other refusals", () => {
+		const error = (code: number) => new MagdaRequestError("transport.play", { code, message: "" });
+		expect(error(-32006).permissionDenied).toBe(true);
+		expect(error(-32601).permissionDenied).toBe(false);
 	});
 
 	it("reconnects, re-running discovery, after the connection closes", async () => {
@@ -190,5 +221,26 @@ describe("MagdaClient", () => {
 		await waitForEvent(c, "open");
 		expect(await rejected).toBe("0.1.0");
 		expect(c.isVersionSupported).toBe(false);
+	});
+
+	it("checks the version again after a reconnect, so updating MAGDA is enough", async () => {
+		const c = makeClient();
+		let version = "0.1";
+		wss.on("connection", (socket) => {
+			socket.on("message", (data) => {
+				const { id } = JSON.parse(data.toString());
+				socket.send(JSON.stringify({ jsonrpc: "2.0", id, result: null, meta: { apiVersion: version } }));
+			});
+		});
+		c.connect();
+		await waitForEvent(c, "versionRejected");
+		version = "1.0";
+		for (const socket of wss.clients) {
+			socket.close();
+		}
+		await waitForEvent(c, "close");
+		await waitForEvent(c, "open");
+		await expect(c.request("transport.get")).resolves.toBeNull();
+		expect(c.isVersionSupported).toBe(true);
 	});
 });

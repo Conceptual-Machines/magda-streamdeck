@@ -7,26 +7,23 @@ import type { FeedbackPayload } from "@elgato/streamdeck";
 
 export interface StripRenderOptions {
 	macroName: string;
+	/** Normalized, 0 to 1. */
 	value: number;
-	minValue?: number;
-	maxValue?: number;
 }
 
 export function renderMacroFeedback(options: StripRenderOptions): FeedbackPayload {
-	const { macroName, value, minValue = 0, maxValue = 127 } = options;
-	const range = Math.max(1, maxValue - minValue);
-	const ratio = Math.min(1, Math.max(0, (value - minValue) / range));
-
+	const percent = Math.round(Math.min(1, Math.max(0, options.value)) * 100);
 	return {
-		title: macroName,
-		value: `${Math.round(value)}`,
-		indicator: Math.round(ratio * 100)
+		title: options.macroName,
+		value: `${percent}%`,
+		indicator: percent
 	};
 }
 
-export function renderEmptyMacroFeedback(): FeedbackPayload {
+/** A dial with nothing to turn; `title` says why when there is a reason to give. */
+export function renderEmptyMacroFeedback(title = "-"): FeedbackPayload {
 	return {
-		title: "-",
+		title,
 		value: "",
 		indicator: 0
 	};

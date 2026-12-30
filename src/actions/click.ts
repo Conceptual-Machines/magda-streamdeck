@@ -12,6 +12,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 @action({ UUID: "com.magda.streamdeck.click" })
 export class ClickAction extends SingletonAction {
@@ -33,8 +34,8 @@ export class ClickAction extends SingletonAction {
 		const clickEnabled = this.state.get().transport?.clickEnabled ?? false;
 		try {
 			await this.client.request(MAGDA_OPS.transportSetClickEnabled, { clickEnabled: !clickEnabled });
-		} catch {
-			await this.showAlertOnAll();
+		} catch (error) {
+			await this.showRefusalOnAll(error);
 		}
 	}
 
@@ -48,16 +49,17 @@ export class ClickAction extends SingletonAction {
 		const { transport, connected } = this.state.get();
 		const svg = renderKeySvg({
 			title: "Click",
+			icon: "metronome",
 			accentColour: transport?.clickEnabled ? "#f08c00" : undefined,
 			dimmed: !connected
 		});
 		await instance.setImage(svgToDataUri(svg));
 	}
 
-	private async showAlertOnAll(): Promise<void> {
+	private async showRefusalOnAll(error: unknown): Promise<void> {
 		for (const instance of this.actions) {
 			if (instance.isKey()) {
-				await instance.showAlert();
+				await showRefusal(this.state, instance, error);
 			}
 		}
 	}

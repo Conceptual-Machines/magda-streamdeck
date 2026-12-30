@@ -9,17 +9,21 @@
 
 import streamDeck, {
 	action,
+	type DialAction,
 	type DialDownEvent,
 	type DialRotateEvent,
 	type FeedbackPayload,
 	SingletonAction,
 	type TouchTapEvent,
-	type WillAppearEvent
+	type WillAppearEvent,
+	type WillDisappearEvent
 } from "@elgato/streamdeck";
 
-import type { MagdaClient } from "../magda/client.js";
+import { MagdaRequestError } from "../magda/client.js";
+import { MACRO_DEFAULT, type MacroWriter } from "../magda/macro-writer.js";
 import type { MagdaState } from "../magda/state.js";
-import { MAGDA_OPS, type FocusedState, type MacroSummary } from "../magda/types.js";
+import type { MagdaSync } from "../magda/sync.js";
+import type { MacroSummary } from "../magda/types.js";
 import { renderEmptyMacroFeedback, renderMacroFeedback } from "../render/strip.js";
 
 export type MacroDialSettings = {
@@ -32,12 +36,19 @@ type MacroDialGlobalSettings = {
 
 const SLOTS_PER_PAGE = 4;
 const PAGE_COUNT = 4;
+/** One detent of the dial, as a share of the macro's range. */
+const TICK_STEP = 0.01;
+/** How long the strip asks for permission after MAGDA refuses a write. */
+const DENIED_NOTICE_MS = 3000;
 
 @action({ UUID: "com.magda.streamdeck.macro-dial" })
 export class MacroDialAction extends SingletonAction<MacroDialSettings> {
+	private readonly deniedNotices = new Map<string, ReturnType<typeof setTimeout>>();
+
 	constructor(
-		private readonly client: MagdaClient,
-		private readonly state: MagdaState
+		private readonly state: MagdaState,
+		private readonly sync: MagdaSync,
+		private readonly writer: MacroWriter
 	) {
 		super();
 		this.state.on("change", () => {
@@ -49,38 +60,49 @@ export class MacroDialAction extends SingletonAction<MacroDialSettings> {
 		if (!ev.action.isDial()) {
 			return;
 		}
+		this.sync.watchFocused(ev.action.id);
 		await this.paint(ev.action, ev.payload.settings.slot ?? 0);
 	}
 
+	override onWillDisappear(ev: WillDisappearEvent<MacroDialSettings>): void {
+		this.sync.unwatchFocused(ev.action.id);
+	}
+
 	override async onDialRotate(ev: DialRotateEvent<MacroDialSettings>): Promise<void> {
-		const index = await this.macroIndex(ev.payload.settings.slot ?? 0);
-		try {
-			const focused = await this.client.request<FocusedState>(MAGDA_OPS.focusedSetMacro, {
-				index,
-				delta: ev.payload.ticks
-			});
-			this.state.setFocused(focused);
-		} catch {
-			await ev.action.showAlert();
-		}
+		await this.write(ev.action, ev.payload.settings.slot ?? 0, (value) => value + ev.payload.ticks * TICK_STEP);
 	}
 
 	override async onDialDown(ev: DialDownEvent<MacroDialSettings>): Promise<void> {
-		const index = await this.macroIndex(ev.payload.settings.slot ?? 0);
+		await this.write(ev.action, ev.payload.settings.slot ?? 0, () => MACRO_DEFAULT);
+	}
+
+	private async write(dial: DialAction<MacroDialSettings>, slot: number, change: (value: number) => number): Promise<void> {
+		const index = await this.macroIndex(slot);
 		const macro = this.state.get().focused?.macros.find((m) => m.index === index);
 		if (!macro) {
-			await ev.action.showAlert();
+			await dial.showAlert();
 			return;
 		}
 		try {
-			const focused = await this.client.request<FocusedState>(MAGDA_OPS.focusedSetMacro, {
-				index,
-				value: macro.defaultValue
-			});
-			this.state.setFocused(focused);
-		} catch {
-			await ev.action.showAlert();
+			await this.writer.set(index, change(macro.value));
+		} catch (error) {
+			await dial.showAlert();
+			if (error instanceof MagdaRequestError && error.permissionDenied) {
+				await this.showDenied(dial, slot);
+			}
 		}
+	}
+
+	private async showDenied(dial: DialAction<MacroDialSettings>, slot: number): Promise<void> {
+		clearTimeout(this.deniedNotices.get(dial.id));
+		this.deniedNotices.set(
+			dial.id,
+			setTimeout(() => {
+				this.deniedNotices.delete(dial.id);
+				void this.paint(dial, slot);
+			}, DENIED_NOTICE_MS)
+		);
+		await this.paint(dial, slot);
 	}
 
 	override async onTouchTap(_ev: TouchTapEvent<MacroDialSettings>): Promise<void> {
@@ -105,9 +127,21 @@ export class MacroDialAction extends SingletonAction<MacroDialSettings> {
 		}
 	}
 
-	private async paint(instance: { setFeedback(feedback: FeedbackPayload): Promise<void> }, slot: number): Promise<void> {
+	private async paint(
+		instance: { id: string; setFeedback(feedback: FeedbackPayload): Promise<void> },
+		slot: number
+	): Promise<void> {
 		const index = await this.macroIndex(slot);
-		const macro: MacroSummary | undefined = this.state.get().focused?.macros.find((m) => m.index === index);
+		const { connected, focused } = this.state.get();
+		if (!connected) {
+			await instance.setFeedback(renderEmptyMacroFeedback("MAGDA offline"));
+			return;
+		}
+		if (this.deniedNotices.has(instance.id)) {
+			await instance.setFeedback(renderEmptyMacroFeedback("Allow in MAGDA"));
+			return;
+		}
+		const macro: MacroSummary | undefined = focused?.macros.find((m) => m.index === index);
 		await instance.setFeedback(
 			macro ? renderMacroFeedback({ macroName: macro.name, value: macro.value }) : renderEmptyMacroFeedback()
 		);

@@ -13,6 +13,7 @@ import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { MAGDA_OPS, type ViewMode } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
+import { showRefusal } from "./refusal.js";
 
 export type ViewSelectSettings = {
 	view?: ViewMode;
@@ -47,8 +48,8 @@ export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
 		try {
 			await this.client.request(MAGDA_OPS.viewSet, { view });
 			this.state.setView(view);
-		} catch {
-			await ev.action.showAlert();
+		} catch (error) {
+			await showRefusal(this.state, ev.action, error);
 		}
 	}
 
@@ -66,6 +67,7 @@ export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
 		const { view: activeView, connected } = this.state.get();
 		const svg = renderKeySvg({
 			title: VIEW_LABELS[view],
+			icon: view,
 			accentColour: activeView === view ? ACTIVE_COLOUR : undefined,
 			dimmed: !connected
 		});

@@ -5,52 +5,50 @@ to add. This is the only place the plugin's API demands are written down; keep
 it in sync with `src/magda/types.ts` (`MAGDA_OPS`) and with magda-core's
 registry as gaps close.
 
-## Operations already used
+Checked on 2026-12-30 against magda-core `dev/1.0.0` (`31914e4`), with the built
+plugin talking to the running app.
+
+## Operations used
 
 | Operation | Called from | Notes |
 |---|---|---|
-| `transport.get` | transport-play, transport-record, transport-loop, plugin.ts (on connect) | |
-| `transport.play` / `transport.stop` | transport-play | |
-| `transport.setRecording` | transport-record | |
-| `transport.setLoopEnabled` | transport-loop | |
-| `transport.seek` | transport-play (long-press) | `{ positionSeconds: 0 }` |
-| `tracks.list` | track-step | |
-| `selection.get` / `selection.set` | track-step | |
-| `focused.get` | device-step, macro-dial | |
-| `focused.cycleDevice` | device-step | assumed params: `{ direction: "prev" \| "next" }` |
-| `focused.setMacro` | macro-dial | assumed params: `{ index, delta? , value? }` - confirm shape |
-| `subscriptions.resync` | client.ts | |
+| `transport.play` / `transport.stop` | transport-play | Each transport write answers with the new transport state |
+| `transport.setRecording` | transport-record | `{ recording }`; refused while the audio device is not running |
+| `transport.setLoopEnabled` | transport-loop | `{ enabled }` |
+| `transport.seek` | transport-play (long-press) | `{ positionBeats: 0 }` |
+| `history.undo` / `history.redo` | undo | `{ anyAuthor: true }`; without it MAGDA only undoes the plugin's own steps |
+| `tracks.list` | track-step, sync.ts | `colourArgb` is 0xAARRGGBB |
+| `selection.set` | track-step | Every selection field is required |
+| `focused.get` | sync.ts | Polled, see below |
+| `focused.cycleDevice` | device-step | `{ direction: -1 \| 1 }` |
+| `focused.setMacro` | macro-dial | `{ index, value }`, value 0 to 1; no relative form |
+| `subscriptions.subscribe` | client.ts | `{ topics }`; the first snapshots are in the reply |
+| `subscriptions.resync` | client.ts | Snapshots are in the reply here too |
 
-## Assumed but unconfirmed against the registry
+Topics: `transport` and `selection` always carry the whole state. `tracks`
+deltas are `{ added, updated, removed }` without positions, so the plugin reads
+`tracks.list` again on each one.
 
-- The op name for the initial subscribe call. `client.ts` sends
-  `subscriptions.subscribe` with `{ topics }`; docs/SPEC.md section 6 names
-  `subscriptions.resync` but not the subscribe call itself. Confirm the name
-  and payload shape once the loop milestone runs against a live MAGDA.
-- `focused.cycleDevice` and `focused.setMacro` parameter shapes are guesses
-  from their names; confirm against the registry.
-- Whether `tracks.list` already projects track colour (needed to paint the
-  step keys). If not, that is a small addition on top of the gap list below.
+A refused scope is JSON-RPC error `-32006`. MAGDA then asks the user, in its own
+window, to grant that scope.
 
 ## Gaps to close in magda-core before plugin v1
 
-Not remote operations today. Each is small; the internal API already exists.
-
-- `undo.undo`, `undo.redo`. `UndoApi` is internal only. Blocks: undo.ts.
 - `view.get`, `view.set` for Session, Arrangement, Mix, plus a pushed event.
-  `ViewModeController` has it; the registry does not. Blocks: view-select.ts,
-  and milestone 4 (the page-2 profile following MAGDA's view).
-- Metronome in `transport.get` and a `transport.setClickEnabled`. The transport
-  panel has the button; the API does not. Blocks: click.ts.
-- Focused-device changes as a pushed event. There is no `focused` topic; until
-  one exists the plugin re-reads `focused.get` after every `selection` and
-  `devices` delta (see the TODO in `client.ts`'s `event` handling).
-- Track colour in `tracks.list`, if it is not already projected.
-- A `streamdeck` client entry granted Transport, Edit and Session in one click
-  from the Connections dialog, so first run is one confirmation rather than
-  three toggles.
+  Blocks: view-select.ts, and milestone 4 (the page-2 profile following MAGDA's
+  view).
+- Metronome in `transport.get` and a `transport.setClickEnabled`. Blocks:
+  click.ts.
+- A `focused` topic. Focusing another device on the same track, or turning a
+  macro, changes nothing that `selection` or `devices` carry, so MAGDA pushes no
+  event. Until then the plugin polls `focused.get` four times a second while a
+  device key or a dial is showing.
+- The devices either side of the focused one. The device keys paint the focused
+  device, not the one a press would land on.
+- A pushed event when tracks are only reordered. The plugin reads the order
+  again on each press, so a press lands correctly, but the painted name can be
+  out of date until then.
+- A macro's default value. The plugin assumes 0.5, where MAGDA starts them all.
 
-Until each gap closes, the corresponding action calls the op anyway; MAGDA
-will reply with a JSON-RPC "method not found" error, which the action turns
-into the deck's alert. Nothing needs to change in the plugin once the op
-exists server-side.
+Until the first two close, the View and Click keys call the operation anyway;
+MAGDA answers "method not found", which shows as the deck's alert.
