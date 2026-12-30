@@ -1,10 +1,16 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { discoverMagda, findRemoteApiRecords, isProcessAlive } from "../src/magda/discovery.js";
+import {
+	defaultMagdaDataDir,
+	discoverMagda,
+	findRemoteApiRecords,
+	isProcessAlive,
+	magdaDataDirs,
+} from "../src/magda/discovery.js";
 import type { RemoteApiRecord } from "../src/magda/types.js";
 
 function writeRecord(dir: string, pid: number, record: RemoteApiRecord): Promise<void> {
@@ -18,6 +24,13 @@ describe("isProcessAlive", () => {
 
 	it("returns false for a pid that does not exist", () => {
 		expect(isProcessAlive(999_999_999)).toBe(false);
+	});
+});
+
+describe("defaultMagdaDataDir", () => {
+	it("matches the folder JUCE gives MAGDA on each platform", () => {
+		expect(defaultMagdaDataDir("darwin", "/Users/me")).toBe(path.join("/Users/me", "Library", "MAGDA"));
+		expect(defaultMagdaDataDir("linux", "/home/me")).toBe(path.join("/home/me", ".config", "MAGDA"));
 	});
 });
 
@@ -102,5 +115,16 @@ describe("discovery", () => {
 			const record = await discoverMagda(dir);
 			expect(record?.token).toBe("new");
 		});
+	});
+
+	it("also looks in the data folder set in MAGDA's settings", async () => {
+		const moved = path.join(dir, "moved");
+		await mkdir(moved);
+		await writeFile(path.join(dir, "config.json"), JSON.stringify({ dataDir: moved }));
+		await writeRecord(moved, process.pid, { pid: process.pid, port: 1234, token: "moved" } as RemoteApiRecord);
+
+		const dirs = await magdaDataDirs(dir);
+		expect(dirs).toEqual([moved, dir]);
+		expect((await discoverMagda(dirs))?.token).toBe("moved");
 	});
 });

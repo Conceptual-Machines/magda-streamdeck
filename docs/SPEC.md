@@ -126,7 +126,7 @@ Rules:
 ## 6. MAGDA protocol
 
 Discovery. MAGDA writes `remote-api-<pid>.json` into its data directory, the
-platform application-data folder plus `MAGDA` unless the user relocated it in
+platform application-data folder plus `MAGDA` (`~/Library/MAGDA` on macOS) unless the user relocated it in
 settings. The record carries `port`, `token`, `url`, `mcpPort`, `mcpUrl`, `pid`.
 The plugin reads every `remote-api-*.json`, drops records whose pid is dead,
 and connects to the newest. It re-scans on MAGDA launch and on connection loss.
