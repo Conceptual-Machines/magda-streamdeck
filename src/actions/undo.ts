@@ -72,7 +72,7 @@ export class UndoAction extends SingletonAction {
 	}
 
 	private async paint(instance: { setImage(image?: string): Promise<void> }): Promise<void> {
-		const svg = renderKeySvg({ title: "Undo", dimmed: !this.state.get().connected });
+		const svg = renderKeySvg({ title: "Undo", icon: "undo", dimmed: !this.state.get().connected });
 		await instance.setImage(svgToDataUri(svg));
 	}
 }

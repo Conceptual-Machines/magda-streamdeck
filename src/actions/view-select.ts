@@ -67,6 +67,7 @@ export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
 		const { view: activeView, connected } = this.state.get();
 		const svg = renderKeySvg({
 			title: VIEW_LABELS[view],
+			icon: view,
 			accentColour: activeView === view ? ACTIVE_COLOUR : undefined,
 			dimmed: !connected
 		});

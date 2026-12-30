@@ -63,9 +63,11 @@ export class DeviceStepAction extends SingletonAction<DeviceStepSettings> {
 
 	private async paint(instance: { setImage(image?: string): Promise<void> }, direction: StepDirection): Promise<void> {
 		const { focused, connected } = this.state.get();
-		const prefix = direction === "next" ? ">" : "<";
-		const title = focused?.name ? `${prefix} ${focused.name}` : prefix;
-		const svg = renderKeySvg({ title, dimmed: !connected });
+		const svg = renderKeySvg({
+			title: focused?.name ? focused.name : "Device",
+			icon: direction === "next" ? "next" : "previous",
+			dimmed: !connected
+		});
 		await instance.setImage(svgToDataUri(svg));
 	}
 }

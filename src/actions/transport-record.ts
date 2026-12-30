@@ -50,6 +50,7 @@ export class TransportRecordAction extends SingletonAction {
 		const recording = transport?.recording ?? false;
 		const svg = renderKeySvg({
 			title: "Record",
+			icon: "record",
 			accentColour: recording ? "#e03131" : undefined,
 			dimmed: !connected
 		});

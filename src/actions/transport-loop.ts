@@ -50,6 +50,7 @@ export class TransportLoopAction extends SingletonAction {
 		const loopEnabled = transport?.loopEnabled ?? false;
 		const svg = renderKeySvg({
 			title: "Loop",
+			icon: "loop",
 			accentColour: loopEnabled ? "#1c7ed6" : undefined,
 			dimmed: !connected
 		});

@@ -70,9 +70,9 @@ export class TrackStepAction extends SingletonAction<TrackStepSettings> {
 	private async paint(instance: { setImage(image?: string): Promise<void> }, direction: StepDirection): Promise<void> {
 		const { tracks, selection, connected } = this.state.get();
 		const target = targetTrack(tracks, selection?.trackId ?? null, direction);
-		const prefix = direction === "next" ? ">" : "<";
 		const svg = renderKeySvg({
-			title: target ? `${prefix} ${target.name}` : prefix,
+			title: target?.name ?? "Track",
+			icon: direction === "next" ? "next" : "previous",
 			accentColour: target ? argbToCss(target.colourArgb) : undefined,
 			dimmed: !connected
 		});

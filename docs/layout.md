@@ -49,7 +49,7 @@ not appear.
 - [ ] Reconnect MAGDA: keys repaint within one discovery cycle, no restart
       needed.
 - [ ] Ungranted client: a press shows the deck's alert, a turned dial's
-      strip says "Allow in MAGDA", and MAGDA asks; granting fixes it without a
+      strip and a pressed key say "Allow in MAGDA"; granting fixes it without a
       plugin restart.
 - [ ] Key-only deck (Mini/XL/etc.): page 1 and 2 keys appear; dial actions are
       simply absent, nothing crashes.

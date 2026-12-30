@@ -49,6 +49,7 @@ export class ClickAction extends SingletonAction {
 		const { transport, connected } = this.state.get();
 		const svg = renderKeySvg({
 			title: "Click",
+			icon: "metronome",
 			accentColour: transport?.clickEnabled ? "#f08c00" : undefined,
 			dimmed: !connected
 		});

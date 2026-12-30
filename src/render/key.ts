@@ -3,28 +3,46 @@
  * every deck resolution. No PNG per state; the plugin owns every pixel.
  */
 
+import { KEY_ICONS, type KeyIcon } from "./icons.js";
+
 const CANVAS = 144;
 const OFFLINE_COLOUR = "#1a1a1e";
-const DEFAULT_COLOUR = "#3a3a3a";
+const DEFAULT_COLOUR = "#4a5262";
+const LIGHT_INK = "#ffffff";
+const DARK_INK = "#14161a";
 
 export interface KeyRenderOptions {
 	title: string;
-	/** Track or accent colour, as a CSS colour string. */
+	icon?: KeyIcon;
+	/** Track or accent colour, as #rrggbb. */
 	accentColour?: string;
 	/** Dims the key, used while MAGDA is disconnected or the action is ungranted. */
 	dimmed?: boolean;
 }
 
 export function renderKeySvg(options: KeyRenderOptions): string {
-	const { title, accentColour = DEFAULT_COLOUR, dimmed = false } = options;
+	const { title, icon, accentColour = DEFAULT_COLOUR, dimmed = false } = options;
 	const opacity = dimmed ? 0.35 : 1;
+	const ink = inkFor(accentColour);
+	const label = truncateTitle(title);
+	const middle = CANVAS / 2;
 	return [
 		`<svg xmlns="http://www.w3.org/2000/svg" width="${CANVAS}" height="${CANVAS}" viewBox="0 0 ${CANVAS} ${CANVAS}">`,
 		`<rect width="${CANVAS}" height="${CANVAS}" rx="16" fill="${accentColour}" opacity="${opacity}" />`,
-		`<text x="${CANVAS / 2}" y="${CANVAS - 20}" text-anchor="middle" font-family="sans-serif" font-size="18" `,
-		`fill="#ffffff" opacity="${opacity}">${escapeXml(truncateTitle(title))}</text>`,
+		icon
+			? `<g transform="translate(${middle} 56)" opacity="${opacity}">${KEY_ICONS[icon].replaceAll("currentColor", ink)}</g>`
+			: "",
+		`<text x="${middle}" y="${icon ? CANVAS - 18 : middle + 6}" text-anchor="middle" font-family="sans-serif" `,
+		`font-size="${label.length > 10 ? 18 : 24}" font-weight="600" fill="${ink}" opacity="${opacity}">${escapeXml(label)}</text>`,
 		"</svg>"
 	].join("");
+}
+
+/** Dark on bright colours, white on the rest. Track colours can be either. */
+function inkFor(colour: string): string {
+	const rgb = Number.parseInt(colour.slice(1), 16);
+	const brightness = 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 0xff) + 0.114 * (rgb & 0xff);
+	return brightness > 150 ? DARK_INK : LIGHT_INK;
 }
 
 /** What the Play key shows instead of itself when MAGDA cannot be driven; undefined when it can. */

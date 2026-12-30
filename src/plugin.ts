@@ -55,6 +55,9 @@ streamDeck.actions.registerAction(new MacroDialAction(state, sync, macroWriter))
 streamDeck.actions.registerAction(new ViewSelectAction(client, state));
 streamDeck.actions.registerAction(new ClickAction(client, state));
 
+// Presses are rare, and the log is the only way to tell a dead key from a refused one.
+streamDeck.actions.onKeyDown((ev) => streamDeck.logger.info(`Pressed ${ev.action.manifestId}`));
+
 client.connect();
 
 streamDeck.connect();

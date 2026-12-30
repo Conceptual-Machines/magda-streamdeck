@@ -87,6 +87,7 @@ export class TransportPlayAction extends SingletonAction {
 		const status = renderStatusKeySvg(connected, apiVersionSupported);
 		const svg = status ?? renderKeySvg({
 			title: playing ? "Stop" : "Play",
+			icon: playing ? "stop" : "play",
 			accentColour: playing ? "#2f9e44" : undefined
 		});
 		await instance.setImage(svgToDataUri(svg));
