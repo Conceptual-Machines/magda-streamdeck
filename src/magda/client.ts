@@ -15,7 +15,15 @@ import type {
 	SubscriptionEventParams,
 	SubscriptionResult
 } from "./types.js";
-import { isJsonRpcResponse, isJsonRpcSuccess, MAGDA_OPS, PERMISSION_DENIED, SUBSCRIPTION_TOPICS } from "./types.js";
+import {
+	BASE_TOPICS,
+	isJsonRpcResponse,
+	isJsonRpcSuccess,
+	MAGDA_OPS,
+	METHOD_NOT_FOUND,
+	PERMISSION_DENIED,
+	SUBSCRIPTION_TOPICS
+} from "./types.js";
 
 export interface Logger {
 	debug(message: string): void;
@@ -43,6 +51,11 @@ export class MagdaRequestError extends Error {
 	/** The user has not granted this client the scope the operation needs. */
 	get permissionDenied(): boolean {
 		return this.rpcError.code === PERMISSION_DENIED;
+	}
+
+	/** This MAGDA is too old to have the operation. */
+	get methodMissing(): boolean {
+		return this.rpcError.code === METHOD_NOT_FOUND;
 	}
 }
 
@@ -182,9 +195,19 @@ export class MagdaClient extends EventEmitter {
 	}
 
 	private async subscribe(): Promise<void> {
-		this.emitSnapshots(
-			await this.request<SubscriptionResult>(MAGDA_OPS.subscriptionsSubscribe, { topics: SUBSCRIPTION_TOPICS })
-		);
+		try {
+			await this.subscribeTo(SUBSCRIPTION_TOPICS);
+		} catch (error) {
+			if (!(error instanceof MagdaRequestError)) {
+				throw error;
+			}
+			this.logger.info("This MAGDA does not push the focused device or the view; following the rest");
+			await this.subscribeTo(BASE_TOPICS);
+		}
+	}
+
+	private async subscribeTo(topics: readonly string[]): Promise<void> {
+		this.emitSnapshots(await this.request<SubscriptionResult>(MAGDA_OPS.subscriptionsSubscribe, { topics }));
 	}
 
 	/** Snapshots come back in the reply, not as notifications; listeners see one stream. */

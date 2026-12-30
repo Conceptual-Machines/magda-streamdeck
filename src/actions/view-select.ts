@@ -1,17 +1,13 @@
 /**
  * Key, setting `view` session|arrange|mix. Uses the same accent colours as
  * MAGDA's footer buttons, active one lit.
- *
- * view.get and view.set are not registered on the remote API yet - see
- * docs/protocol.md. Presses will show the deck's alert until magda-core
- * exposes them.
  */
 
 import { action, type KeyDownEvent, SingletonAction, type WillAppearEvent } from "@elgato/streamdeck";
 
 import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
-import { MAGDA_OPS, type ViewMode } from "../magda/types.js";
+import { MAGDA_OPS, type ViewMode, type ViewState } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
 import { showRefusal } from "./refusal.js";
 
@@ -25,7 +21,12 @@ const VIEW_LABELS: Record<ViewMode, string> = {
 	mix: "Mix"
 };
 
-const ACTIVE_COLOUR = "#7048e8";
+/** MAGDA's footer colours in its default theme. */
+const ACTIVE_COLOURS: Record<ViewMode, string> = {
+	session: "#43c07a",
+	arrange: "#ff8822",
+	mix: "#7777dd"
+};
 
 @action({ UUID: "com.magda.streamdeck.view-select" })
 export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
@@ -46,8 +47,7 @@ export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
 	override async onKeyDown(ev: KeyDownEvent<ViewSelectSettings>): Promise<void> {
 		const view = ev.payload.settings.view ?? "session";
 		try {
-			await this.client.request(MAGDA_OPS.viewSet, { view });
-			this.state.setView(view);
+			this.state.setView((await this.client.request<ViewState>(MAGDA_OPS.viewSet, { view })).view);
 		} catch (error) {
 			await showRefusal(this.state, ev.action, error);
 		}
@@ -68,7 +68,7 @@ export class ViewSelectAction extends SingletonAction<ViewSelectSettings> {
 		const svg = renderKeySvg({
 			title: VIEW_LABELS[view],
 			icon: view,
-			accentColour: activeView === view ? ACTIVE_COLOUR : undefined,
+			accentColour: activeView === view ? ACTIVE_COLOURS[view] : undefined,
 			dimmed: !connected
 		});
 		await instance.setImage(svgToDataUri(svg));

@@ -4,18 +4,29 @@ import { MagdaRequestError } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
 
-export const DENIED_KEY_MS = 4000;
+export const NOTICE_MS = 4000;
 
 export interface KeyFace {
 	showAlert(): Promise<void>;
 	setImage(image?: string): Promise<void>;
 }
 
-/** Flashes the alert; if a permission is missing, the key then reads "Allow in MAGDA" for a while. */
+/** Flashes the alert, then says for a while what the user can do about it, if anything. */
 export async function showRefusal(state: MagdaState, key: KeyFace, error?: unknown): Promise<void> {
 	await key.showAlert();
-	if (error instanceof MagdaRequestError && error.permissionDenied) {
-		await key.setImage(svgToDataUri(renderKeySvg({ title: "Allow in MAGDA", accentColour: "#c2410c" })));
-		setTimeout(() => state.repaint(), DENIED_KEY_MS);
+	const notice = noticeFor(error);
+	if (notice) {
+		await key.setImage(svgToDataUri(renderKeySvg({ title: notice, accentColour: "#c2410c" })));
+		setTimeout(() => state.repaint(), NOTICE_MS);
 	}
+}
+
+function noticeFor(error: unknown): string | undefined {
+	if (!(error instanceof MagdaRequestError)) {
+		return undefined;
+	}
+	if (error.permissionDenied) {
+		return "Allow in MAGDA";
+	}
+	return error.methodMissing ? "Update MAGDA" : undefined;
 }

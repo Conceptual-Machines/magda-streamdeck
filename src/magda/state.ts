@@ -7,7 +7,7 @@
 import { EventEmitter } from "node:events";
 import { isDeepStrictEqual } from "node:util";
 
-import type { FocusedState, SelectionState, TrackSummary, TransportState, ViewMode } from "./types.js";
+import type { FocusedState, SelectionState, TrackSummary, TransportState } from "./types.js";
 
 export interface MagdaStateSnapshot {
 	connected: boolean;
@@ -16,8 +16,8 @@ export interface MagdaStateSnapshot {
 	selection?: SelectionState;
 	focused?: FocusedState;
 	tracks: TrackSummary[];
-	/** Set once view.get exists server-side; see docs/protocol.md. */
-	view?: ViewMode;
+	/** Unknown until MAGDA pushes it; older builds never do. */
+	view?: string;
 }
 
 const INITIAL_SNAPSHOT: MagdaStateSnapshot = {
@@ -37,6 +37,7 @@ export declare interface MagdaState {
 export class MagdaState extends EventEmitter {
 	private snapshot: MagdaStateSnapshot = INITIAL_SNAPSHOT;
 	private focusedHolds = 0;
+	private heldBack: FocusedState | undefined;
 	private epoch = 0;
 
 	get(): Readonly<MagdaStateSnapshot> {
@@ -59,10 +60,12 @@ export class MagdaState extends EventEmitter {
 		this.update({ selection });
 	}
 
-	/** Ignored while a dial is writing, so an older reading never moves its value back. */
+	/** Held back while a dial is writing, so an older reading never moves its value back. */
 	setFocused(focused: FocusedState): void {
 		if (this.focusedHolds === 0) {
 			this.update({ focused });
+		} else {
+			this.heldBack = focused;
 		}
 	}
 
@@ -85,12 +88,14 @@ export class MagdaState extends EventEmitter {
 		this.epoch += 1;
 	}
 
-	/** Ends one hold. `focused`, MAGDA's last answer, applies once no other dial is writing. */
+	/** Ends one hold. The newest state, `focused` when given, applies once no other dial is writing. */
 	releaseFocused(focused?: FocusedState): void {
 		this.focusedHolds -= 1;
 		this.epoch += 1;
-		if (focused) {
-			this.setFocused(focused);
+		const newest = focused ?? this.heldBack;
+		this.heldBack = undefined;
+		if (newest) {
+			this.setFocused(newest);
 		}
 	}
 
@@ -98,7 +103,7 @@ export class MagdaState extends EventEmitter {
 		this.update({ tracks });
 	}
 
-	setView(view: ViewMode): void {
+	setView(view: string): void {
 		this.update({ view });
 	}
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DENIED_KEY_MS, showRefusal } from "../src/actions/refusal.js";
+import { NOTICE_MS, showRefusal } from "../src/actions/refusal.js";
 import { MagdaRequestError } from "../src/magda/client.js";
 import { MagdaState } from "../src/magda/state.js";
-import { PERMISSION_DENIED } from "../src/magda/types.js";
+import { METHOD_NOT_FOUND, PERMISSION_DENIED } from "../src/magda/types.js";
 
 describe("showRefusal", () => {
 	beforeEach(() => void vi.useFakeTimers());
@@ -24,8 +24,14 @@ describe("showRefusal", () => {
 		const image = key.setImage.mock.calls[0]?.[0] ?? "";
 		expect(Buffer.from(image.split(",")[1] ?? "", "base64").toString()).toContain("Allow in MAGDA");
 		expect(repainted).not.toHaveBeenCalled();
-		vi.advanceTimersByTime(DENIED_KEY_MS);
+		vi.advanceTimersByTime(NOTICE_MS);
 		expect(repainted).toHaveBeenCalledOnce();
+	});
+
+	it("asks for an update when this MAGDA lacks the operation", async () => {
+		const { key } = await press(new MagdaRequestError("view.set", { code: METHOD_NOT_FOUND, message: "no" }));
+		const image = key.setImage.mock.calls[0]?.[0] ?? "";
+		expect(Buffer.from(image.split(",")[1] ?? "", "base64").toString()).toContain("Update MAGDA");
 	});
 
 	it("only alerts for any other failure", async () => {
