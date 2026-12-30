@@ -82,6 +82,41 @@ describe("MagdaSync", () => {
 		expect(client.request).not.toHaveBeenCalled();
 	});
 
+	it("stops polling once MAGDA pushes the focused device, and starts again after a reconnect", async () => {
+		sync.watchFocused("dial-1");
+		client.open();
+		client.event("focused", "snapshot", focused("Delay"));
+		await vi.advanceTimersByTimeAsync(0);
+		// The poll that was already under way answers "Synth", which is older.
+		expect(state.get().focused?.name).toBe("Delay");
+		client.request.mockClear();
+		await vi.advanceTimersByTimeAsync(500);
+		expect(client.request).not.toHaveBeenCalled();
+
+		client.connected = false;
+		client.emit("close");
+		client.open();
+		await vi.advanceTimersByTimeAsync(0);
+		expect(client.request).toHaveBeenCalledWith("focused.get");
+	});
+
+	it("mirrors the view", () => {
+		client.event("view", "snapshot", { view: "mix" });
+		expect(state.get().view).toBe("mix");
+	});
+
+	it("applies a push that came during a refused macro write", async () => {
+		state.setFocused(focused("Synth", 0.1));
+		let refuse: (reason: Error) => void = () => undefined;
+		client.request.mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = reject)));
+		const write = new MacroWriter(client as unknown as MagdaClient, state).set(0, 0.8);
+		client.event("focused", "delta", focused("Delay", 0.3));
+		expect(state.get().focused?.name).toBe("Synth");
+		refuse(new Error("denied"));
+		await expect(write).rejects.toThrow("denied");
+		expect(state.get().focused?.name).toBe("Delay");
+	});
+
 	it("drops a focused reading that a macro write overtook", async () => {
 		client.open();
 		sync.watchFocused("dial-1");

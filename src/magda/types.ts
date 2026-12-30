@@ -74,6 +74,9 @@ export function isJsonRpcSuccess(message: JsonRpcResponseMessage): message is Js
 /** MAGDA's JSON-RPC code for a client whose grant lacks the operation's scope. */
 export const PERMISSION_DENIED = -32006;
 
+/** JSON-RPC's code for an operation this MAGDA does not have. */
+export const METHOD_NOT_FOUND = -32601;
+
 /**
  * The record MAGDA writes to remote-api-<pid>.json in its data directory.
  * `port`, `token` and `url` are the WebSocket's; discovery drops records without
@@ -88,8 +91,10 @@ export interface RemoteApiRecord {
 	mcpUrl?: string;
 }
 
-export const SUBSCRIPTION_TOPICS = ["transport", "selection", "tracks"] as const;
-export type SubscriptionTopic = (typeof SUBSCRIPTION_TOPICS)[number];
+/** The topics every supported MAGDA has. */
+export const BASE_TOPICS = ["transport", "selection", "tracks"] as const;
+/** What the plugin follows. Older MAGDA builds refuse the whole list for one topic they don't know. */
+export const SUBSCRIPTION_TOPICS = [...BASE_TOPICS, "focused", "view"] as const;
 
 /** Operation names this plugin calls. Names match section 6 of docs/SPEC.md exactly. */
 export const MAGDA_OPS = {
@@ -111,10 +116,9 @@ export const MAGDA_OPS = {
 	subscriptionsSubscribe: "subscriptions.subscribe",
 	historyUndo: "history.undo",
 	historyRedo: "history.redo",
-	// Not yet registered server-side; see docs/protocol.md.
-	viewGet: "view.get",
+	// Not in every MAGDA with apiVersion 1.0; see docs/protocol.md.
 	viewSet: "view.set",
-	transportSetClickEnabled: "transport.setClickEnabled"
+	transportSetMetronomeEnabled: "transport.setMetronomeEnabled"
 } as const;
 
 export interface TransportState {
@@ -122,8 +126,8 @@ export interface TransportState {
 	recording: boolean;
 	loopEnabled: boolean;
 	positionBeats: number;
-	/** Not in transport.get yet; see docs/protocol.md. */
-	clickEnabled?: boolean;
+	/** Absent from MAGDA builds without transport.setMetronomeEnabled. */
+	metronomeEnabled?: boolean;
 }
 
 export interface TrackSummary {
@@ -179,5 +183,10 @@ export interface FocusedState {
 
 export type StepDirection = "prev" | "next";
 
-/** Session, Arrangement, Mix. view.get/view.set do not exist yet; see docs/protocol.md. */
+/** The views a key can switch to. */
 export type ViewMode = "session" | "arrange" | "mix";
+
+/** The view on screen; it can be one that no key switches to. */
+export interface ViewState {
+	view: string;
+}

@@ -1,16 +1,10 @@
-/**
- * Key: metronome.
- *
- * transport.setClickEnabled does not exist yet, and transport.get does not
- * report click state yet - see docs/protocol.md. Presses will show the
- * deck's alert until magda-core exposes them.
- */
+/** Key: metronome. */
 
 import { action, SingletonAction, type WillAppearEvent } from "@elgato/streamdeck";
 
 import type { MagdaClient } from "../magda/client.js";
 import type { MagdaState } from "../magda/state.js";
-import { MAGDA_OPS } from "../magda/types.js";
+import { MAGDA_OPS, type TransportState } from "../magda/types.js";
 import { renderKeySvg, svgToDataUri } from "../render/key.js";
 import { showRefusal } from "./refusal.js";
 
@@ -31,9 +25,11 @@ export class ClickAction extends SingletonAction {
 	}
 
 	override async onKeyDown(): Promise<void> {
-		const clickEnabled = this.state.get().transport?.clickEnabled ?? false;
+		const enabled = !(this.state.get().transport?.metronomeEnabled ?? false);
 		try {
-			await this.client.request(MAGDA_OPS.transportSetClickEnabled, { clickEnabled: !clickEnabled });
+			this.state.setTransport(
+				await this.client.request<TransportState>(MAGDA_OPS.transportSetMetronomeEnabled, { enabled })
+			);
 		} catch (error) {
 			await this.showRefusalOnAll(error);
 		}
@@ -50,7 +46,7 @@ export class ClickAction extends SingletonAction {
 		const svg = renderKeySvg({
 			title: "Click",
 			icon: "metronome",
-			accentColour: transport?.clickEnabled ? "#f08c00" : undefined,
+			accentColour: transport?.metronomeEnabled ? "#f08c00" : undefined,
 			dimmed: !connected
 		});
 		await instance.setImage(svgToDataUri(svg));

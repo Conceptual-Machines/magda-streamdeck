@@ -1,6 +1,6 @@
 /**
- * Keeps MagdaState current: subscription events for transport, selection and
- * tracks, and a poll for the focused device, which MAGDA does not push.
+ * Keeps MagdaState current from subscription events. MAGDA builds that do not
+ * push the focused device are polled for it instead.
  */
 
 import type { Logger, MagdaClient } from "./client.js";
@@ -11,7 +11,8 @@ import {
 	type SelectionState,
 	type SubscriptionEventParams,
 	type TrackSummary,
-	type TransportState
+	type TransportState,
+	type ViewState
 } from "./types.js";
 
 /** Four reads a second, of the 50 requests a second MAGDA allows a connection. */
@@ -21,6 +22,7 @@ export class MagdaSync {
 	private readonly watchers = new Set<string>();
 	private pollTimer: ReturnType<typeof setInterval> | undefined;
 	private readingFocused = false;
+	private focusedPushed = false;
 
 	constructor(
 		private readonly client: MagdaClient,
@@ -35,13 +37,14 @@ export class MagdaSync {
 		});
 		client.on("close", () => {
 			state.setConnected(false);
+			this.focusedPushed = false;
 			this.updatePolling();
 		});
 		client.on("versionRejected", () => state.setApiVersionSupported(false));
 		client.on("event", (event) => this.apply(event));
 	}
 
-	/** Polls the focused device while at least one key or dial on the deck shows it. */
+	/** Marks a key or dial that shows the focused device; it is only polled while there is one. */
 	watchFocused(actionId: string): void {
 		this.watchers.add(actionId);
 		this.updatePolling();
@@ -59,6 +62,14 @@ export class MagdaSync {
 				break;
 			case "selection":
 				this.state.setSelection(event.payload as SelectionState);
+				break;
+			case "focused":
+				this.focusedPushed = true;
+				this.updatePolling();
+				this.state.setFocused(event.payload as FocusedState);
+				break;
+			case "view":
+				this.state.setView((event.payload as ViewState).view);
 				break;
 			case "tracks":
 				// A delta lists added tracks without their position, so read the whole list again.
@@ -87,8 +98,8 @@ export class MagdaSync {
 		const readFrom = this.state.focusedEpoch;
 		try {
 			const focused = await this.client.request<FocusedState>(MAGDA_OPS.focusedGet);
-			// A write that began or ended meanwhile makes this reading out of date.
-			if (this.state.focusedEpoch === readFrom) {
+			// A write or a push that came meanwhile makes this reading out of date.
+			if (this.state.focusedEpoch === readFrom && !this.focusedPushed) {
 				this.state.setFocused(focused);
 			}
 		} catch (error) {
@@ -99,7 +110,7 @@ export class MagdaSync {
 	}
 
 	private updatePolling(): void {
-		const wanted = this.client.connected && this.watchers.size > 0;
+		const wanted = this.client.connected && !this.focusedPushed && this.watchers.size > 0;
 		if (wanted && !this.pollTimer) {
 			void this.readFocused();
 			this.pollTimer = setInterval(() => void this.readFocused(), this.pollMs);

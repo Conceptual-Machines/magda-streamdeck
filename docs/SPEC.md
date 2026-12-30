@@ -141,8 +141,8 @@ Wire. JSON-RPC 2.0, every request has an id, `meta` beside `params` for
 `meta.apiVersion`. Pushed events arrive as `subscriptions.event` notifications
 with `topic`, `type`, `revision`, `payload`.
 
-Subscriptions on connect: `transport`, `selection`, `tracks`. The focused device
-is polled (docs/protocol.md). Resync via `subscriptions.resync` after any gap.
+Subscriptions on connect: `transport`, `selection`, `tracks`, `focused`, `view`,
+with a fallback for older MAGDA builds (docs/protocol.md). Resync via `subscriptions.resync` after any gap.
 
 Operations used:
 

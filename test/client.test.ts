@@ -114,6 +114,30 @@ describe("MagdaClient", () => {
 		await expect(c.request("undo.undo")).rejects.toBeInstanceOf(MagdaRequestError);
 	});
 
+	it("follows the older topics when MAGDA does not know the newer ones", async () => {
+		const c = makeClient();
+		const connectionPromise = nextConnection(wss);
+		c.connect();
+		const { socket } = await connectionPromise;
+		const asked: string[][] = [];
+		socket.on("message", (data) => {
+			const { id, params } = JSON.parse(data.toString());
+			asked.push(params.topics);
+			const known = !params.topics.includes("view");
+			const answer = known
+				? { result: { topics: params.topics, revision: 1, snapshots: [{ topic: "transport", type: "snapshot", revision: 1, payload: {} }] } }
+				: { error: { code: -32602, message: "unknown topic: focused" } };
+			socket.send(JSON.stringify({ jsonrpc: "2.0", id, ...answer }));
+		});
+
+		const topic = await new Promise<string>((resolve) => c.on("event", (params) => resolve(params.topic)));
+		expect(topic).toBe("transport");
+		expect(asked).toEqual([
+			["transport", "selection", "tracks", "focused", "view"],
+			["transport", "selection", "tracks"]
+		]);
+	});
+
 	it("emits subscription events in the order the server sent them", async () => {
 		const c = makeClient();
 		const connectionPromise = nextConnection(wss);
